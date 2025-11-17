@@ -531,57 +531,44 @@ def show_decrypt():
                         
                         st.success("✅ Data decrypted successfully!")
                         
-                        # Check if it's text or binary file
-                        try:
-                            # Try to decode as text
-                            text_content = decrypted_data.decode('utf-8')
-                            
-                            # Show as text if it's text content
+                        # Get file metadata to determine type
+                        file_info = st.session_state.aws_manager.get_file_metadata(filename)
+                        file_type = file_info.get('file-type', 'text') if file_info else 'text'
+                        
+                        if file_type == 'text':
+                            # Handle text files
                             st.subheader("Decrypted Content")
                             st.text_area(
                                 "Decrypted Text",
-                                text_content,
+                                decrypted_data,
                                 height=200,
                                 key="decrypted_output"
                             )
                             
-                            # Download as text file
                             st.download_button(
                                 label="📥 Download as Text File",
-                                data=text_content,
+                                data=decrypted_data,
                                 file_name=f"decrypted-{filename}.txt",
                                 mime="text/plain"
                             )
                             
-                        except UnicodeDecodeError:
-                            # It's a binary file (image, document, etc.)
+                        else:
+                            # Handle binary files
                             st.subheader("📁 Binary File Decrypted")
                             st.info("This appears to be a binary file (image, document, etc.)")
                             
-                            # Get file metadata if available
-                            try:
-                                file_info = st.session_state.aws_manager.get_file_metadata(filename)
-                                if file_info:
-                                    st.write(f"**Original file:** {file_info.get('original-filename', 'Unknown')}")
-                                    st.write(f"**File type:** {file_info.get('file-type', 'Binary')}")
-                                    st.write(f"**Size:** {file_info.get('file-size', 'Unknown')} bytes")
-                            except:
-                                pass
+                            if file_info:
+                                st.write(f"**Original file:** {file_info.get('original-filename', 'Unknown')}")
+                                st.write(f"**File type:** {file_info.get('file-type', 'Binary')}")
+                                st.write(f"**Size:** {file_info.get('file-size', 'Unknown')} bytes")
                             
                             # Download as binary file
-                            file_extension = ".bin"  # Default extension
-                            try:
-                                # Try to get original extension from metadata
-                                file_info = st.session_state.aws_manager.get_file_metadata(filename)
-                                if file_info and 'file-extension' in file_info:
-                                    file_extension = file_info['file-extension']
-                                elif file_info and 'original-filename' in file_info:
-                                    original_name = file_info['original-filename']
-                                    file_extension = os.path.splitext(original_name)[1] or ".bin"
-                            except:
-                                pass
-                            
+                            file_extension = file_info.get('file-extension', '.bin') if file_info else '.bin'
                             download_filename = f"decrypted-{filename}{file_extension}"
+                            
+                            # Convert string back to bytes if needed
+                            if isinstance(decrypted_data, str):
+                                decrypted_data = decrypted_data.encode('utf-8')
                             
                             st.download_button(
                                 label=f"📥 Download File ({file_extension})",
@@ -594,13 +581,7 @@ def show_decrypt():
                             if file_extension.lower() in ['.jpg', '.jpeg', '.png', '.gif']:
                                 st.subheader("🖼️ Image Preview")
                                 try:
-                                    # For images, we can display them
-                                    if file_extension.lower() in ['.jpg', '.jpeg']:
-                                        st.image(decrypted_data, caption="Decrypted Image", use_column_width=True)
-                                    elif file_extension.lower() == '.png':
-                                        st.image(decrypted_data, caption="Decrypted Image", use_column_width=True)
-                                    elif file_extension.lower() == '.gif':
-                                        st.image(decrypted_data, caption="Decrypted GIF", use_column_width=True)
+                                    st.image(decrypted_data, caption="Decrypted Image", use_column_width=True)
                                 except Exception as img_error:
                                     st.warning("Could not preview image. File may be corrupted or format not supported.")
                         
